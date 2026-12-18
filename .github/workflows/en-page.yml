@@ -1,0 +1,26 @@
+# Keeps en/index.html (https://in-shop.io/en/) in step with index.html.
+name: en page
+on:
+  push:
+    branches: [main]
+    paths: [index.html, tools/build-en.mjs]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/build-en.mjs
+      - name: Commit en/index.html when it changed
+        run: |
+          if git diff --quiet -- en/index.html; then echo "en/index.html already current"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add en/index.html
+          git commit -m "en/index.html rebuilt from index.html"
+          git push

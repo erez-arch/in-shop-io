@@ -4,6 +4,34 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="INSHOP — autonomous retail. The technology behind the fridge.">
+<link rel="canonical" href="https://in-shop.io/">
+<link rel="alternate" hreflang="he" href="https://in-shop.io/">
+<link rel="alternate" hreflang="en" href="https://in-shop.io/en/">
+<link rel="alternate" hreflang="x-default" href="https://in-shop.io/">
+<meta property="og:site_name" content="INSHOP">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://in-shop.io/">
+<meta property="og:locale" content="he_IL">
+<meta property="og:locale:alternate" content="en_US">
+<script>
+/* The language is settled before the first paint: /en/ and ?lang=en open English (?lang=he Hebrew),
+   otherwise the visitor's last choice (localStorage 'inshop_lang'). If the markup was written in the
+   other language, the body waits hidden until the switch below has turned the text over. */
+(function () {
+  var d = document.documentElement, fixed = d.getAttribute('data-lang-fixed'), l = fixed || '', q = null;
+  try { q = new URLSearchParams(location.search).get('lang'); } catch (e) { /* old browser */ }
+  if (q === 'en' || q === 'he') { l = q; }
+  else if (!l) { try { l = localStorage.getItem('inshop_lang') === 'en' ? 'en' : 'he'; } catch (e) { l = 'he'; } }
+  window.__initialLang = l;
+  d.setAttribute('lang', l);
+  d.setAttribute('dir', l === 'en' ? 'ltr' : 'rtl');
+  if (l !== (fixed || 'he')) {
+    d.classList.add('t9n-pending');
+    setTimeout(function () { d.classList.remove('t9n-pending'); }, 2500);   // never leave the page blank
+  }
+})();
+</script>
+<style>.t9n-pending body{visibility:hidden}</style>
 <link rel="icon" href="logo.png">
 <style>html,body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>גרם אחד</title>
@@ -23,6 +51,7 @@
   *{box-sizing:border-box}
   body{background:var(--ground); color:var(--ink); font-family:var(--body); font-weight:300; -webkit-font-smoothing:antialiased;}
   .page{direction:rtl; text-align:start;}
+  .page[dir="ltr"]{direction:ltr;}
   .wrap{max-width:var(--maxw); margin:0 auto; padding-inline:20px;}
 
   /* ---------- type scale ---------- */
@@ -580,14 +609,21 @@
 (function () {
   var page = document.querySelector('.page'), btn = document.getElementById('lang');
   if (!page || !btn) { return; }
-  var lang = 'he', listeners = [];
-  try { lang = localStorage.getItem('inshop_lang') === 'en' ? 'en' : 'he'; } catch (e) { /* private window */ }
+  var lang = window.__initialLang === 'en' ? 'en' : 'he', listeners = [];
+  if (!window.__initialLang) {
+    try { lang = localStorage.getItem('inshop_lang') === 'en' ? 'en' : 'he'; } catch (e) { /* private window */ }
+  }
+  var TITLE = { he: document.documentElement.getAttribute('data-title-he') || document.title,
+                en: 'INSHOP — autonomous retail' };
   window.__lang = function () { return lang; };
   window.__onLang = function (fn) { listeners.push(fn); };
   function apply(l) {
     lang = l;
     page.setAttribute('dir', l === 'en' ? 'ltr' : 'rtl');
     page.setAttribute('lang', l);
+    document.documentElement.setAttribute('lang', l);
+    document.documentElement.setAttribute('dir', l === 'en' ? 'ltr' : 'rtl');
+    document.title = TITLE[l];
     Array.prototype.forEach.call(document.querySelectorAll('.t9n'), function (el) {
       var v = el.getAttribute(l === 'en' ? 'data-en' : 'data-he');
       if (v != null) { el.textContent = v; }
@@ -596,8 +632,17 @@
     try { localStorage.setItem('inshop_lang', l); } catch (e) { /* nothing to remember with */ }
     listeners.forEach(function (fn) { try { fn(l); } catch (e) { /* a demo failing must not break the switch */ } });
   }
-  btn.addEventListener('click', function () { apply(lang === 'en' ? 'he' : 'en'); });
-  apply(lang);
+  // The address follows the switch: ?lang= is kept in step, and leaving English on /en/ goes back to the main page.
+  function syncUrl(l) {
+    try {
+      var u = new URL(location.href), changed = false;
+      if (u.searchParams.has('lang')) { u.searchParams.set('lang', l); changed = true; }
+      if (l === 'he' && /\/en\/?$/.test(u.pathname)) { u.pathname = u.pathname.replace(/en\/?$/, ''); changed = true; }
+      if (changed) { history.replaceState(null, '', u.toString()); }
+    } catch (e) { /* the address stays as it was */ }
+  }
+  btn.addEventListener('click', function () { apply(lang === 'en' ? 'he' : 'en'); syncUrl(lang); });
+  try { apply(lang); } finally { document.documentElement.classList.remove('t9n-pending'); }
 })();
 
 /* ---------- the clip, decoded once and shared by both players ---------- */
